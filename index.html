@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>注音魔法拼拼樂</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #FFF8E1; /* 柔和的米黃色背景 */
+            font-family: 'Noto Sans TC', sans-serif;
+            touch-action: none; /* 防止手機滑動頁面 */
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: #5D4037;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="loading">載入魔法中...</div>
+<canvas id="gameCanvas"></canvas>
+
+<script>
+/**
+ * 遊戲資料庫
+ */
+// Level 1: 單字池 (30題)
+const CHAR_POOL = [
+    { char: "貓", emoji: "🐱", pinyin: { i: "ㄇ", f: "ㄠ", t: "space" }, sound: "貓" },
+    { char: "狗", emoji: "🐶", pinyin: { i: "ㄍ", f: "ㄡ", t: "ˇ" }, sound: "狗" },
+    { char: "魚", emoji: "🐟", pinyin: { i: "", f: "ㄩ", t: "ˊ" }, sound: "魚" },
+    { char: "兔", emoji: "🐰", pinyin: { i: "ㄊ", f: "ㄨ", t: "ˋ" }, sound: "兔" },
+    { char: "鳥", emoji: "🐦", pinyin: { i: "ㄋ", f: "ㄧㄠ", t: "ˇ" }, sound: "鳥" },
+    { char: "花", emoji: "🌸", pinyin: { i: "ㄏ", f: "ㄨㄚ", t: "space" }, sound: "花" },
+    { char: "球", emoji: "⚽", pinyin: { i: "ㄑ", f: "ㄧㄡ", t: "ˊ" }, sound: "球" },
+    { char: "車", emoji: "🚗", pinyin: { i: "ㄔ", f: "ㄜ", t: "space" }, sound: "車" },
+    { char: "鴨", emoji: "🦆", pinyin: { i: "", f: "ㄧㄚ", t: "space" }, sound: "鴨" },
+    { char: "鼠", emoji: "🐭", pinyin: { i: "ㄕ", f: "ㄨ", t: "ˇ" }, sound: "鼠" },
+    { char: "牛", emoji: "🐮", pinyin: { i: "ㄋ", f: "ㄧㄡ", t: "ˊ" }, sound: "牛" },
+    { char: "虎", emoji: "🐯", pinyin: { i: "ㄏ", f: "ㄨ", t: "ˇ" }, sound: "虎" },
+    { char: "龍", emoji: "🐲", pinyin: { i: "ㄌ", f: "ㄨㄥ", t: "ˊ" }, sound: "龍" },
+    { char: "蛇", emoji: "🐍", pinyin: { i: "ㄕ", f: "ㄜ", t: "ˊ" }, sound: "蛇" },
+    { char: "馬", emoji: "🐴", pinyin: { i: "ㄇ", f: "ㄚ", t: "ˇ" }, sound: "馬" },
+    { char: "羊", emoji: "🐏", pinyin: { i: "", f: "ㄧㄤ", t: "ˊ" }, sound: "羊" },
+    { char: "猴", emoji: "🐵", pinyin: { i: "ㄏ", f: "ㄡ", t: "ˊ" }, sound: "猴" },
+    { char: "雞", emoji: "🐔", pinyin: { i: "ㄐ", f: "ㄧ", t: "space" }, sound: "雞" },
+    { char: "豬", emoji: "🐷", pinyin: { i: "ㄓ", f: "ㄨ", t: "space" }, sound: "豬" },
+    { char: "象", emoji: "🐘", pinyin: { i: "ㄒ", f: "ㄧㄤ", t: "ˋ" }, sound: "象" },
+    { char: "熊", emoji: "🐻", pinyin: { i: "ㄒ", f: "ㄩㄥ", t: "ˊ" }, sound: "熊" },
+    { char: "鹿", emoji: "🦌", pinyin: { i: "ㄌ", f: "ㄨ", t: "ˋ" }, sound: "鹿" },
+    { char: "水", emoji: "💧", pinyin: { i: "ㄕ", f: "ㄨㄟ", t: "ˇ" }, sound: "水" },
+    { char: "果", emoji: "🍎", pinyin: { i: "ㄍ", f: "ㄨㄛ", t: "ˇ" }, sound: "果" },
+    { char: "瓜", emoji: "🍉", pinyin: { i: "ㄍ", f: "ㄨㄚ", t: "space" }, sound: "瓜" },
+    { char: "筆", emoji: "✏️", pinyin: { i: "ㄅ", f: "ㄧ", t: "ˇ" }, sound: "筆" },
+    { char: "書", emoji: "📖", pinyin: { i: "ㄕ", f: "ㄨ", t: "space" }, sound: "書" },
+    { char: "燈", emoji: "💡", pinyin: { i: "ㄉ", f: "ㄥ", t: "space" }, sound: "燈" },
+    { char: "床", emoji: "🛏️", pinyin: { i: "ㄔ", f: "ㄨㄤ", t: "ˊ" }, sound: "床" },
+    { char: "鐘", emoji: "⏰", pinyin: { i: "ㄓ", f: "ㄨㄥ", t: "space" }, sound: "鐘" }
+];
+
+// Level 2: 詞語池 (寶可夢等)
+// pinyin 是一個陣列，對應每個字的注音
+const WORD_POOL = [
+    { 
+        char: "寶可夢", emoji: "⚡", sound: "寶可夢",
+        pinyin: [
+            { i: "ㄅ", f: "ㄠ", t: "ˇ" },
+            { i: "ㄎ", f: "ㄜ", t: "ˇ" },
+            { i: "ㄇ", f: "ㄥ", t: "ˋ" }
+        ]
+    },
+    { 
+        char: "恐龍", emoji: "🦖", sound: "恐龍",
+        pinyin: [
+            { i: "ㄎ", f: "ㄨㄥ", t: "ˇ" },
+            { i: "ㄌ", f: "ㄨㄥ", t: "ˊ" }
+        ]
+    },
+    { 
+        char: "汪汪隊", emoji: "🐕", sound: "汪汪隊",
+        pinyin: [
+            { i: "", f: "ㄨㄤ", t: "space" },
+            { i: "", f: "ㄨㄤ", t: "space" },
+            { i: "ㄉ", f: "ㄨㄟ", t: "ˋ" }
+        ]
+    },
+    { 
+        char: "機器人", emoji: "🤖", sound: "機器人",
+        pinyin: [
+            { i: "ㄐ", f: "ㄧ", t: "space" },
+            { i: "ㄑ", f: "ㄧ", t: "ˋ" },
+            { i: "ㄖ", f: "ㄣ", t: "ˊ" }
+        ]
+    },
+    { 
+        char: "冰淇淋", emoji: "🍦", sound: "冰淇淋",
+        pinyin: [
+            { i: "ㄅ", f: "ㄧㄥ", t: "space" },
+            { i: "ㄑ", f: "ㄧ", t: "ˊ" },
+            { i: "ㄌ", f: "ㄧㄣ", t: "ˊ" }
+        ]
+    },
+    { 
+        char: "消防車", emoji: "🚒", sound: "消防車",
+        pinyin: [
+            { i: "ㄒ", f: "ㄧㄠ", t: "space" },
+            { i: "ㄈ", f: "ㄤ", t: "ˊ" },
+            { i: "ㄔ", f: "ㄜ", t: "space" }
+        ]
+    },
+    { 
+        char: "漢堡", emoji: "🍔", sound: "漢堡",
+        pinyin: [
+            { i: "ㄏ", f: "ㄢ", t: "ˋ" },
+            { i: "ㄅ", f: "ㄠ", t: "ˇ" }
+        ]
+    },
+    { 
+        char: "公主", emoji: "👸", sound: "公主",
+        pinyin: [
+            { i: "ㄍ", f: "ㄨㄥ", t: "space" },
+            { i: "ㄓ", f: "ㄨ", t: "ˇ" }
+        ]
+    },
+    { 
+        char: "草莓", emoji: "🍓", sound: "草莓",
+        pinyin: [
+            { i: "ㄘ", f: "ㄠ", t: "ˇ" },
+            { i: "ㄇ", f: "ㄟ", t: "ˊ" }
+        ]
+    },
+    { 
+        char: "氣球", emoji: "🎈", sound: "氣球",
+        pinyin: [
+            { i: "ㄑ", f: "ㄧ", t: "ˋ" },
+            { i: "ㄑ", f: "ㄧㄡ", t: "ˊ" }
+        ]
+    }
+];
+
+// 完整的注音符號列表，用於生成干擾項
+const ALL_INITIALS = ["ㄅ", "ㄆ", "ㄇ", "ㄈ", "ㄉ", "ㄊ", "ㄋ", "ㄌ", "ㄍ", "ㄎ", "ㄏ", "ㄐ", "ㄑ", "ㄒ", "ㄓ", "ㄔ", "ㄕ", "ㄖ", "ㄗ", "ㄘ", "ㄙ"];
+const ALL_FINALS = ["ㄚ", "ㄛ", "ㄜ", "ㄝ", "ㄞ", "ㄟ", "ㄠ", "ㄡ", "ㄢ", "ㄣ", "ㄤ", "ㄥ", "ㄦ", "ㄧ", "ㄨ", "ㄩ", "ㄧㄚ", "ㄧㄛ", "ㄧㄝ", "ㄧㄞ", "ㄧㄠ", "ㄧㄡ", "ㄧㄢ", "ㄧㄣ", "ㄧㄤ", "ㄧㄥ", "ㄨㄚ", "ㄨㄛ", "ㄨㄞ", "ㄨㄟ", "ㄨㄢ", "ㄨㄣ", "ㄨㄤ", "ㄨㄥ", "ㄩㄝ", "ㄩㄢ", "ㄩㄣ", "ㄩㄥ"];
+const ALL_TONES = ["space", "ˊ", "ˇ", "ˋ", "˙"];
+
+const COMBINED_RHYMES = {
+    "ㄧㄚ": "呀", "ㄧㄛ": "唷", "ㄧㄝ": "耶", "ㄧㄞ": "崖", "ㄧㄠ": "腰", "ㄧㄡ": "憂", "ㄧㄢ": "煙", "ㄧㄣ": "音", "ㄧㄤ": "央", "ㄧㄥ": "英",
+    "ㄨㄚ": "蛙", "ㄨㄛ": "窩", "ㄨㄞ": "歪", "ㄨㄟ": "威", "ㄨㄢ": "彎", "ㄨㄣ": "溫", "ㄨㄤ": "汪", "ㄨㄥ": "翁",
+    "ㄩㄝ": "約", "ㄩㄢ": "冤", "ㄩㄣ": "暈", "ㄩㄥ": "雍"
+};
+
+const COLORS = {
+    bg: "#FFF8E1",
+    slot: "#EFEBE9",
+    slotBorder: "#D7CCC8",
+    cardInitial: "#FFCCBC", 
+    cardFinal: "#B3E5FC",   
+    cardTone: "#DCEDC8",    
+    text: "#5D4037",
+    highlight: "#FFAB91",
+    success: "#FFD54F",
+    button: "#4DB6AC",
+    buttonText: "#FFFFFF",
+    distractor: "#E0E0E0", 
+    targetBox: "#FFFFFF",  
+    progressBg: "#E0E0E0", 
+    progressFill: "#4DD0E1",
+    wordPlaceholder: "#EEEEEE",
+    wordPlaceholderActive: "#FFF9C4"
+};
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// 遊戲狀態
+let gameState = {
+    screen: 'START', // START, PLAY, WIN, MENU
+    currentStage: 1, // 1 or 2
+    queue: [], // 當前關卡的題目佇列
+    currentIndex: 0,
+    
+    cards: [],
+    slots: [],
+    particles: [],
+    draggedCard: null,
+    uiButtons: [],
+    showHint: false
+};
+
+const synth = window.speechSynthesis;
+let voice = null;
+let scale = 1;
+let width, height;
+
+/**
+ * 初始化
+ */
+function init() {
+    document.getElementById('loading').style.display = 'none';
+    resize();
+    window.addEventListener('resize', resize);
+    
+    const loadVoices = () => {
+        const voices = synth.getVoices();
+        voice = voices.find(v => v.lang === 'zh-TW') || voices.find(v => v.lang.includes('zh'));
+    };
+    
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+        speechSynthesis.onvoiceschanged = loadVoices;
+    }
+    loadVoices();
+
+    canvas.addEventListener('mousedown', handleInputStart);
+    canvas.addEventListener('mousemove', handleInputMove);
+    canvas.addEventListener('mouseup', handleInputEnd);
+    canvas.addEventListener('touchstart', handleInputStart, {passive: false});
+    canvas.addEventListener('touchmove', handleInputMove, {passive: false});
+    canvas.addEventListener('touchend', handleInputEnd, {passive: false});
+
+    requestAnimationFrame(gameLoop);
+}
+
+function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    scale = Math.min(width / 800, height / 600);
+    
+    if (gameState.screen === 'PLAY' || gameState.screen === 'WIN') {
+        setupLevelLayout(false); 
+    } else if (gameState.screen === 'START') {
+        setupStartScreen();
+    }
+}
+
+/**
+ * 遊戲邏輯：準備關卡
+ */
+function initGame(stage) {
+    gameState.currentStage = stage;
+    gameState.currentIndex = 0;
+    gameState.queue = [];
+
+    if (stage === 1) {
+        // Level 1: 隨機選 10 題單字
+        let pool = [...CHAR_POOL];
+        pool.sort(() => Math.random() - 0.5);
+        gameState.queue = pool.slice(0, 10);
+    } else {
+        // Level 2: 隨機選 5 題詞語
+        let pool = [...WORD_POOL];
+        pool.sort(() => Math.random() - 0.5);
+        gameState.queue = pool.slice(0, 5);
+    }
+
+    startLevel();
+}
+
+function startLevel() {
+    if (gameState.currentIndex >= gameState.queue.length) {
+        // 該階段結束，回到主選單
+        gameState.screen = 'START';
+        setupStartScreen();
+        speak("恭喜過關！");
+        return;
+    }
+    
+    gameState.screen = 'PLAY';
+    gameState.particles = [];
+    
+    setupLevelLayout(true);
+    
+    // 播放聲音
+    const currentData = gameState.queue[gameState.currentIndex];
+    setTimeout(() => {
+        speak(currentData.sound, 1.0); // Level 2 唸出完整詞語，不打斷
+    }, 500);
+}
+
+function setupStartScreen() {
+    gameState.uiButtons = [
+        {
+            type: 'stage1',
+            x: width / 2 - 250 * scale,
+            y: height / 2 + 50 * scale,
+            w: 220 * scale,
+            h: 80 * scale,
+            text: "Level 1: 單字",
+            subText: "練習拼音",
+            color: "#4DB6AC"
+        },
+        {
+            type: 'stage2',
+            x: width / 2 + 30 * scale,
+            y: height / 2 + 50 * scale,
+            w: 220 * scale,
+            h: 80 * scale,
+            text: "Level 2: 詞語",
+            subText: "寶可夢挑戰",
+            color: "#FF7043"
+        }
+    ];
+}
+
+function setupLevelLayout(resetCards = false) {
+    gameState.uiButtons = [];
+    const cx = width / 2;
+    const cy = height / 2;
+    const currentData = gameState.queue[gameState.currentIndex];
+    
+    const cardSize = 80 * scale;
+
+    if (resetCards) {
+        gameState.slots = [];
+        gameState.cards = [];
+        
+        let pieces = [];
+
+        // === 關卡 1 佈局 ===
+        if (gameState.currentStage === 1) {
+            let targetPinyin = currentData.pinyin;
+            let hasInitial = targetPinyin.i !== "";
+            let slotBaseY = cy + 50 * scale;
+            
+            // 建立插槽
+            if (hasInitial) {
+                gameState.slots.push({ id: 'initial', type: 'initial', expected: targetPinyin.i, x: cx - cardSize * 0.8, y: slotBaseY - cardSize * 0.6, w: cardSize, h: cardSize, filled: false });
+                gameState.slots.push({ id: 'final', type: 'final', expected: targetPinyin.f, x: cx - cardSize * 0.8, y: slotBaseY + cardSize * 0.6, w: cardSize, h: cardSize, filled: false });
+            } else {
+                gameState.slots.push({ id: 'final', type: 'final', expected: targetPinyin.f, x: cx - cardSize * 0.8, y: slotBaseY, w: cardSize, h: cardSize, filled: false });
+            }
+            gameState.slots.push({ id: 'tone', type: 'tone', expected: targetPinyin.t, x: cx + cardSize * 0.4, y: hasInitial ? slotBaseY - cardSize * 0.2 : slotBaseY - cardSize * 0.4, w: cardSize * 0.8, h: cardSize * 0.8, filled: false });
+
+            // 建立卡片
+            if (hasInitial) pieces.push({ txt: targetPinyin.i, type: 'initial', color: COLORS.cardInitial, isCorrect: true });
+            pieces.push({ txt: targetPinyin.f, type: 'final', color: COLORS.cardFinal, isCorrect: true });
+            pieces.push({ txt: targetPinyin.t, type: 'tone', color: COLORS.cardTone, isCorrect: true });
+            
+        } 
+        // === 關卡 2 佈局 (多字並排) ===
+        else {
+            const charCount = currentData.char.length;
+            const wordSpacing = 160 * scale; // 字與字的間距
+            const startX = cx - ((charCount - 1) * wordSpacing) / 2;
+            const slotBaseY = cy + 50 * scale;
+
+            currentData.pinyin.forEach((targetPinyin, index) => {
+                let centerX = startX + index * wordSpacing;
+                let hasInitial = targetPinyin.i !== "";
+                
+                // 建立該字的所有插槽
+                if (hasInitial) {
+                    gameState.slots.push({ id: `i_${index}`, type: 'initial', expected: targetPinyin.i, x: centerX - cardSize * 0.6, y: slotBaseY - cardSize * 0.6, w: cardSize * 0.9, h: cardSize * 0.9, filled: false });
+                    gameState.slots.push({ id: `f_${index}`, type: 'final', expected: targetPinyin.f, x: centerX - cardSize * 0.6, y: slotBaseY + cardSize * 0.6, w: cardSize * 0.9, h: cardSize * 0.9, filled: false });
+                } else {
+                    gameState.slots.push({ id: `f_${index}`, type: 'final', expected: targetPinyin.f, x: centerX - cardSize * 0.6, y: slotBaseY, w: cardSize * 0.9, h: cardSize * 0.9, filled: false });
+                }
+                gameState.slots.push({ id: `t_${index}`, type: 'tone', expected: targetPinyin.t, x: centerX + cardSize * 0.4, y: hasInitial ? slotBaseY - cardSize * 0.2 : slotBaseY - cardSize * 0.4, w: cardSize * 0.7, h: cardSize * 0.7, filled: false });
+
+                // 建立該字的卡片
+                if (hasInitial) pieces.push({ txt: targetPinyin.i, type: 'initial', color: COLORS.cardInitial, isCorrect: true });
+                pieces.push({ txt: targetPinyin.f, type: 'final', color: COLORS.cardFinal, isCorrect: true });
+                pieces.push({ txt: targetPinyin.t, type: 'tone', color: COLORS.cardTone, isCorrect: true });
+            });
+        }
+
+        // --- 共同的干擾項生成 ---
+        const numDistractors = 3 + Math.floor(Math.random() * 2); // Level 2 干擾項更多一點
+        const hasAnyInitial = pieces.some(p => p.type === 'initial');
+        
+        for (let i = 0; i < numDistractors; i++) {
+            let typeStr = Math.random() < 0.33 ? 'initial' : (Math.random() < 0.66 ? 'final' : 'tone');
+            if (!hasAnyInitial && typeStr === 'initial') typeStr = 'final'; 
+
+            let pool = typeStr === 'initial' ? ALL_INITIALS : (typeStr === 'final' ? ALL_FINALS : ALL_TONES);
+            let distractorTxt;
+            do {
+                distractorTxt = pool[Math.floor(Math.random() * pool.length)];
+            } while (pieces.some(p => p.txt === distractorTxt && p.type === typeStr));
+
+            pieces.push({
+                txt: distractorTxt,
+                type: typeStr,
+                color: COLORS.distractor,
+                isCorrect: false
+            });
+        }
+
+        // 洗牌與配置卡片位置
+        const startY = height - (cardSize * 2.5); 
+        const padding = 15 * scale;
+        pieces.sort(() => Math.random() - 0.5);
+
+        pieces.forEach((p, i) => {
+            let displayText = p.txt === 'space' ? ' ' : p.txt;
+            const cols = Math.ceil(pieces.length / 2); // 兩行排列
+            const row = Math.floor(i / cols);
+            const col = i % cols;
+            const totalW = cols * (cardSize + padding) - padding;
+            const startX = (width - totalW) / 2;
+            const currentY = startY + row * (cardSize + padding);
+            
+            gameState.cards.push({
+                txt: p.txt,
+                display: displayText,
+                type: p.type,
+                x: startX + col * (cardSize + padding),
+                y: currentY + (Math.random() * 6 - 3) * scale,
+                w: p.type === 'tone' ? cardSize * 0.8 : cardSize,
+                h: p.type === 'tone' ? cardSize * 0.8 : cardSize,
+                originX: startX + col * (cardSize + padding),
+                originY: currentY,
+                color: p.color,
+                isDragging: false,
+                isCorrect: p.isCorrect // 注意：Level 2 中只要是需要的注音都是 correct，不綁定特定位置
+            });
+        });
+    }
+
+    // 3. UI 按鈕 (重聽)
+    gameState.uiButtons.push({
+        type: 'sound',
+        x: cx + (gameState.currentStage === 2 ? 160 * scale : 60 * scale), 
+        y: cy - 120 * scale,
+        w: 60 * scale,
+        h: 60 * scale,
+        text: "🔊",
+        color: "#81D4FA",
+        shape: 'circle'
+    });
+
+    // 4. 主選單按鈕 (左上角)
+    gameState.uiButtons.push({
+        type: 'home',
+        x: 20 * scale,
+        y: 20 * scale,
+        w: 50 * scale,
+        h: 50 * scale,
+        text: "🏠",
+        color: "#FFCCBC",
+        shape: 'circle'
+    });
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+function update() {
+    for (let i = gameState.particles.length - 1; i >= 0; i--) {
+        let p = gameState.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.2; 
+        p.life--;
+        if (p.life <= 0) gameState.particles.splice(i, 1);
+    }
+
+    if (gameState.screen === 'PLAY') {
+        const allFilled = gameState.slots.every(s => s.filled);
+        if (allFilled) {
+            handleWin();
+        }
+    }
+}
+
+function handleWin() {
+    gameState.screen = 'WIN';
+    createExplosion(width/2, height/2, 80);
+    const currentData = gameState.queue[gameState.currentIndex];
+    speak(`答對了！是${currentData.sound}`, 1);
+    
+    setTimeout(() => {
+        gameState.uiButtons = []; 
+        gameState.uiButtons.push({
+            type: 'next',
+            x: width / 2 - 100 * scale,
+            y: height - 120 * scale,
+            w: 200 * scale,
+            h: 60 * scale,
+            text: "下一題 ➜",
+            color: COLORS.success
+        });
+        // 結束畫面也加上 Home 鍵
+        gameState.uiButtons.push({
+            type: 'home',
+            x: 20 * scale,
+            y: 20 * scale,
+            w: 50 * scale,
+            h: 50 * scale,
+            text: "🏠",
+            color: "#FFCCBC",
+            shape: 'circle'
+        });
+    }, 1500);
+}
+
+function createExplosion(x, y, count) {
+    for (let i = 0; i < count; i++) {
+        gameState.particles.push({
+            x: x,
+            y: y,
+            vx: (Math.random() - 0.5) * 20 * scale,
+            vy: (Math.random() - 0.5) * 20 * scale,
+            color: `hsl(${Math.random() * 360}, 80%, 60%)`,
+            size: Math.random() * 10 * scale + 3,
+            life: 120
+        });
+    }
+}
+
+function draw() {
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, width, height);
+
+    if (gameState.screen === 'START') {
+        drawStartScreen();
+        return;
+    }
+
+    // Header (進度條)
+    if (gameState.screen !== 'WIN') drawHeader();
+
+    const cx = width / 2;
+    const cy = height / 2;
+    const currentData = gameState.queue[gameState.currentIndex];
+
+    let imgY = cy - 120 * scale;
+    let imgSize = 120 * scale;
+    
+    if (gameState.screen === 'WIN') {
+        // 繪製勝利畫面
+        ctx.save();
+        ctx.translate(cx, cy); 
+        ctx.scale(1.5, 1.5);   
+        
+        ctx.font = `${150 * scale}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(currentData.emoji, 0, -60 * scale);
+        
+        // 國字 + 注音 (垂直排列)
+        ctx.fillStyle = COLORS.text;
+        
+        if (gameState.currentStage === 1) {
+            // Level 1 單字
+            ctx.font = `bold ${100 * scale}px 'Noto Sans TC'`;
+            ctx.fillText(currentData.char, -40 * scale, 80 * scale); // 字靠左
+            drawVerticalPinyin(currentData.pinyin, 40 * scale, 80 * scale); // 注音靠右
+        } else {
+            // Level 2 詞語 - 每個字分開顯示注音
+            let startX = -(currentData.char.length * 100 * scale) / 2 + 50 * scale;
+            currentData.char.split('').forEach((char, i) => {
+                let charX = startX + i * 120 * scale;
+                ctx.font = `bold ${60 * scale}px 'Noto Sans TC'`;
+                ctx.fillText(char, charX - 30 * scale, 80 * scale);
+                drawVerticalPinyin(currentData.pinyin[i], charX + 30 * scale, 80 * scale);
+            });
+        }
+        
+        ctx.restore();
+        
+    } else {
+        // PLAY 狀態
+        
+        // 1. 繪製題目框與圖片
+        drawRoundRect(ctx, cx - imgSize, imgY - imgSize/2, imgSize * 2, imgSize, 20 * scale, COLORS.targetBox, true, "#E0E0E0");
+        ctx.font = `${80 * scale}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(currentData.emoji, cx, imgY);
+
+        // Level 2: 顯示詞語提示框 (空的或有字)
+        if (gameState.currentStage === 2) {
+            // 這裡可以選擇是否顯示國字提示，為了難度，我們只顯示「?」框框，或者顯示空位
+            // 但因為 slot 已經在下面了，這裡只需要圖片即可。
+            // 或者顯示一個總長度的框框表示有幾個字
+        }
+
+        // 3. 繪製插槽
+        gameState.slots.forEach(slot => {
+            drawRoundRect(ctx, slot.x, slot.y, slot.w, slot.h, 10 * scale, COLORS.slot, true, COLORS.slotBorder);
+            if (!slot.filled) {
+                ctx.fillStyle = "#D7CCC8";
+                ctx.font = `bold ${20 * scale}px 'Noto Sans TC'`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                let hint = "";
+                if (slot.type === 'initial') hint = "聲母";
+                if (slot.type === 'final') hint = "韻母";
+                if (slot.type === 'tone') hint = "聲調";
+                // Level 2 字比較小，簡化提示
+                if (gameState.currentStage === 2 && scale < 0.8) hint = ""; 
+                ctx.fillText(hint, slot.x + slot.w/2, slot.y + slot.h/2);
+            }
+        });
+
+        // 4. 繪製卡片
+        gameState.cards.forEach(card => {
+            if (gameState.screen === 'WIN') return; 
+
+            if (card.isDragging) {
+                ctx.shadowColor = "rgba(0,0,0,0.3)";
+                ctx.shadowBlur = 10;
+                ctx.shadowOffsetY = 5;
+            } else {
+                ctx.shadowColor = "rgba(0,0,0,0.1)";
+                ctx.shadowBlur = 5;
+                ctx.shadowOffsetY = 2;
+            }
+
+            drawRoundRect(ctx, card.x, card.y, card.w, card.h, 10 * scale, card.color);
+            ctx.shadowColor = "transparent";
+
+            ctx.fillStyle = COLORS.text;
+            if (card.txt === 'space') {
+                 // 一聲
+            } else if (card.display.length > 1) {
+                ctx.font = `bold ${card.w * 0.45}px 'Noto Sans TC'`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                const char1 = card.display[0];
+                const char2 = card.display[1];
+                const spacing = card.h * 0.25;
+                ctx.fillText(char1, card.x + card.w/2, card.y + card.h/2 - spacing);
+                ctx.fillText(char2, card.x + card.w/2, card.y + card.h/2 + spacing);
+            } else {
+                ctx.font = `bold ${card.w * 0.6}px 'Noto Sans TC'`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(card.display, card.x + card.w/2, card.y + card.h/2 + 5);
+            }
+        });
+    }
+
+    gameState.uiButtons.forEach(btn => {
+        if (btn.shape === 'circle') {
+            ctx.beginPath();
+            ctx.arc(btn.x + btn.w/2, btn.y + btn.h/2, btn.w/2, 0, Math.PI*2);
+            ctx.fillStyle = btn.color;
+            ctx.fill();
+            ctx.fillStyle = (btn.type === 'sound' || btn.type === 'home') ? "#FFF" : COLORS.buttonText;
+            ctx.font = `bold ${30 * scale}px 'Noto Sans TC'`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(btn.text, btn.x + btn.w/2, btn.y + btn.h/2);
+        } else {
+            drawRoundRect(ctx, btn.x, btn.y, btn.w, btn.h, 20 * scale, btn.color);
+            
+            ctx.fillStyle = COLORS.buttonText;
+            ctx.font = `bold ${24 * scale}px 'Noto Sans TC'`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            let textY = btn.subText ? btn.y + btn.h/2 - 10 * scale : btn.y + btn.h/2;
+            ctx.fillText(btn.text, btn.x + btn.w/2, textY);
+
+            if (btn.subText) {
+                ctx.font = `${16 * scale}px 'Noto Sans TC'`;
+                ctx.fillStyle = "rgba(255,255,255,0.9)";
+                ctx.fillText(btn.subText, btn.x + btn.w/2, btn.y + btn.h/2 + 15 * scale);
+            }
+        }
+    });
+
+    gameState.particles.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+    });
+}
+
+function drawVerticalPinyin(py, xOffset, yCenter) {
+    ctx.font = `bold ${30 * scale}px 'Noto Sans TC'`;
+    ctx.fillStyle = COLORS.text;
+    let zChars = [];
+    if (py.i) zChars.push(py.i);
+    if (py.f) {
+         for (let char of py.f) {
+             zChars.push(char);
+         }
+    }
+    const zX = xOffset; 
+    const zLineH = 35 * scale;
+    const zTotalH = zChars.length * zLineH;
+    let zStartY = yCenter - (zTotalH / 2) + (zLineH / 2);
+
+    zChars.forEach((char, idx) => {
+        ctx.fillText(char, zX, zStartY + idx * zLineH);
+    });
+
+    if (py.t && py.t !== 'space') {
+        if (py.t === '˙') {
+            ctx.fillText(py.t, zX, zStartY - zLineH);
+        } else {
+            ctx.fillText(py.t, zX + 25 * scale, yCenter);
+        }
+    }
+}
+
+function drawStartScreen() {
+    ctx.fillStyle = "#E0F7FA";
+    ctx.beginPath();
+    ctx.arc(width/2, height/2, 300 * scale, 0, Math.PI*2); // 加大背景
+    ctx.fill();
+
+    ctx.fillStyle = COLORS.text;
+    ctx.font = `bold ${40 * scale}px 'Noto Sans TC'`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("注音魔法拼拼樂", width/2, height/2 - 100 * scale);
+    
+    ctx.font = `${50 * scale}px serif`;
+    ctx.fillText("🐻 ⚡ 🦖", width/2, height/2 - 30 * scale);
+    
+    ctx.font = `${20 * scale}px 'Noto Sans TC'`;
+    ctx.fillStyle = "#666";
+    ctx.fillText("請選擇挑戰等級", width/2, height/2 + 10 * scale);
+
+    gameState.uiButtons.forEach(btn => {
+        drawRoundRect(ctx, btn.x, btn.y, btn.w, btn.h, 20 * scale, btn.color);
+        ctx.fillStyle = COLORS.buttonText;
+        ctx.font = `bold ${24 * scale}px 'Noto Sans TC'`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        let textY = btn.subText ? btn.y + btn.h/2 - 10 * scale : btn.y + btn.h/2;
+        ctx.fillText(btn.text, btn.x + btn.w/2, textY);
+        if (btn.subText) {
+            ctx.font = `${16 * scale}px 'Noto Sans TC'`;
+            ctx.fillStyle = "rgba(255,255,255,0.9)";
+            ctx.fillText(btn.subText, btn.x + btn.w/2, btn.y + btn.h/2 + 15 * scale);
+        }
+    });
+}
+
+function drawHeader() {
+    const barW = width * 0.6;
+    const barH = 15 * scale;
+    const barX = (width - barW) / 2;
+    const barY = 40 * scale;
+
+    drawRoundRect(ctx, barX, barY, barW, barH, barH/2, COLORS.progressBg);
+
+    const total = gameState.queue.length;
+    const progress = (gameState.currentIndex + (gameState.screen === 'WIN' ? 1 : 0)) / total;
+    if (progress > 0) {
+        drawRoundRect(ctx, barX, barY, barW * Math.min(progress, 1), barH, barH/2, COLORS.progressFill);
+    }
+
+    ctx.fillStyle = "#8D6E63";
+    ctx.font = `bold ${20 * scale}px 'Noto Sans TC'`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    
+    let levelName = gameState.currentStage === 1 ? "Level 1 單字" : "Level 2 詞語";
+    ctx.fillText(`${levelName} : ${Math.min(gameState.currentIndex + 1, total)} / ${total}`, width/2, barY - 5 * scale);
+}
+
+function drawRoundRect(ctx, x, y, width, height, radius, fill, stroke = false, strokeColor = "#000") {
+  if (typeof radius === 'undefined') radius = 5;
+  if (typeof radius === 'number') radius = {tl: radius, tr: radius, br: radius, bl: radius};
+  else {
+    var defaultRadius = {tl: 0, tr: 0, br: 0, bl: 0};
+    for (var side in defaultRadius) radius[side] = radius[side] || defaultRadius[side];
+  }
+  ctx.beginPath();
+  ctx.moveTo(x + radius.tl, y);
+  ctx.lineTo(x + width - radius.tr, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius.tr);
+  ctx.lineTo(x + width, y + height - radius.br);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius.br, y + height);
+  ctx.lineTo(x + radius.bl, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius.bl);
+  ctx.lineTo(x, y + radius.tl);
+  ctx.quadraticCurveTo(x, y, x + radius.tl, y);
+  ctx.closePath();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.lineWidth = 2 * scale;
+    ctx.strokeStyle = strokeColor;
+    ctx.stroke();
+  }
+}
+
+function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    let clientX, clientY;
+    if (e.touches && e.touches.length > 0) {
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY;
+    } else {
+        clientX = e.clientX;
+        clientY = e.clientY;
+    }
+    return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+    };
+}
+
+function handleInputStart(e) {
+    e.preventDefault();
+    const pos = getPos(e);
+    
+    for (let btn of gameState.uiButtons) {
+        let hit = false;
+        if (btn.shape === 'circle') {
+            // Circle hit detection
+            // We stored btn.x, btn.y as top-left corner for drawing circle with center offset
+            // But in draw function: arc(btn.x + btn.w/2, btn.y + btn.h/2, ...)
+            const centerX = btn.x + btn.w/2;
+            const centerY = btn.y + btn.h/2;
+            const d = Math.hypot(pos.x - centerX, pos.y - centerY);
+            if (d <= btn.w/2) hit = true;
+        } else {
+             if (pos.x >= btn.x && pos.x <= btn.x + btn.w &&
+                 pos.y >= btn.y && pos.y <= btn.y + btn.h) hit = true;
+        }
+
+        if (hit) {
+            if (btn.type === 'stage1') {
+                initGame(1);
+                // 移除語音：speak("Level 1 開始");
+            } else if (btn.type === 'stage2') {
+                initGame(2);
+                // 移除語音：speak("Level 2 開始");
+            } else if (btn.type === 'next') {
+                gameState.currentIndex++;
+                startLevel();
+            } else if (btn.type === 'home') {
+                gameState.screen = 'START';
+                setupStartScreen();
+            } else if (btn.type === 'sound') {
+                const d = gameState.queue[gameState.currentIndex];
+                speak(d.sound);
+            }
+            return;
+        }
+    }
+
+    if (gameState.screen !== 'PLAY') return;
+
+    for (let i = gameState.cards.length - 1; i >= 0; i--) {
+        let card = gameState.cards[i];
+        const alreadyPlaced = gameState.slots.some(s => s.filled && 
+            Math.abs(s.x - card.x) < 5 && Math.abs(s.y - card.y) < 5);
+
+        if (alreadyPlaced) continue;
+
+        if (pos.x >= card.x && pos.x <= card.x + card.w &&
+            pos.y >= card.y && pos.y <= card.y + card.h) {
+            gameState.draggedCard = card;
+            card.isDragging = true;
+            card.dragOffsetX = pos.x - card.x;
+            card.dragOffsetY = pos.y - card.y;
+            gameState.cards.splice(i, 1);
+            gameState.cards.push(card);
+            speak(getPronunciation(card), 1.5, 2); 
+            break;
+        }
+    }
+}
+
+function handleInputMove(e) {
+    e.preventDefault();
+    if (!gameState.draggedCard) return;
+    
+    const pos = getPos(e);
+    gameState.draggedCard.x = pos.x - gameState.draggedCard.dragOffsetX;
+    gameState.draggedCard.y = pos.y - gameState.draggedCard.dragOffsetY;
+}
+
+function handleInputEnd(e) {
+    e.preventDefault();
+    if (!gameState.draggedCard) return;
+    
+    const card = gameState.draggedCard;
+    card.isDragging = false;
+    
+    let placed = false;
+    
+    // 檢查所有可用的插槽
+    // Level 2 中有多個同類型的插槽 (例如兩個聲母)
+    // 我們需要找到距離最近且正確的插槽
+    let bestSlot = null;
+    let minDist = Infinity;
+
+    gameState.slots.forEach(slot => {
+        if (!slot.filled && slot.type === card.type) {
+            const dist = Math.hypot((card.x + card.w/2) - (slot.x + slot.w/2), 
+                                    (card.y + card.h/2) - (slot.y + slot.h/2));
+            if (dist < 100 * scale && dist < minDist) {
+                // 檢查內容是否符合預期
+                if (slot.expected === card.txt) {
+                    minDist = dist;
+                    bestSlot = slot;
+                }
+            }
+        }
+    });
+
+    if (bestSlot) {
+        card.x = bestSlot.x + (bestSlot.w - card.w)/2;
+        card.y = bestSlot.y + (bestSlot.h - card.h)/2;
+        bestSlot.filled = true;
+        placed = true;
+    }
+    
+    if (!placed) {
+        createSpringAnimation(card, card.originX, card.originY);
+    }
+    gameState.draggedCard = null;
+}
+
+function createSpringAnimation(card, targetX, targetY) {
+    let startTime = null;
+    const startX = card.x;
+    const startY = card.y;
+    function animate(time) {
+        if (!startTime) startTime = time;
+        const progress = Math.min((time - startTime) / 300, 1);
+        const ease = 1 - (1 - progress) * (1 - progress);
+        card.x = startX + (targetX - startX) * ease;
+        card.y = startY + (targetY - startY) * ease;
+        if (progress < 1) requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+}
+
+function speak(text, rate = 0.8, pitch = 1.2) {
+    if (!text) return;
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'zh-TW';
+    utterance.rate = rate;
+    utterance.pitch = pitch;
+    if (voice) utterance.voice = voice;
+    synth.speak(utterance);
+}
+
+function getPronunciation(card) {
+    if (card.display === ' ') return '一聲';
+    if (COMBINED_RHYMES[card.display]) return COMBINED_RHYMES[card.display];
+    return card.display;
+}
+
+window.onload = init;
+
+</script>
+</body>
+</html>
